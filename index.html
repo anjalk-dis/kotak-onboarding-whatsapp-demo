@@ -818,6 +818,44 @@
     });
   }
 
+  // Launches the standalone conversational assessment full-screen
+  // inside the phone (same overlay pattern as a reel). The assessment
+  // is its own HTML app; we just embed it and let the learner close
+  // back to the chat when they're done.
+  function playAssessmentOverlay(){
+    return new Promise(resolve => {
+      const overlay = document.getElementById('reelOverlay');
+      overlay.innerHTML =
+        '<iframe class="reel-frame" src="assessment.html" ' +
+          'allow="microphone; camera; autoplay; clipboard-write; encrypted-media; fullscreen" ' +
+          'allowfullscreen title="Kotak Conversational Assessment"></iframe>' +
+        '<div class="reel-loading"><div class="spinner"></div><div>' + T.loadingAssessment + '</div></div>' +
+        '<button class="reel-close" aria-label="Close and return to chat">✕</button>';
+
+      overlay.classList.add('show');
+
+      const frame = overlay.querySelector('.reel-frame');
+      const loader = overlay.querySelector('.reel-loading');
+      const closeBtn = overlay.querySelector('.reel-close');
+
+      function hideLoader(){ loader.classList.add('hide'); }
+      frame.addEventListener('load', hideLoader);
+      setTimeout(hideLoader, 6000);
+
+      let closed = false;
+      function close(){
+        if (closed) return;
+        closed = true;
+        overlay.classList.remove('show');
+        setTimeout(() => {
+          overlay.innerHTML = '';   // unloads the iframe, ending the voice session
+          resolve();
+        }, 320);
+      }
+      closeBtn.addEventListener('click', close);
+    });
+  }
+
   function playVideoOverlay(data){
     return new Promise(resolve => {
       const overlay = document.getElementById('videoOverlay');
@@ -1097,6 +1135,7 @@
       watchVideo: '▶ Watch Video',
       watched: '✓ Watched',
       loadingReel: 'Loading your reel…',
+      loadingAssessment: 'Starting your knowledge check…',
       voiceDuration: '0:38'
     },
 
@@ -1137,6 +1176,7 @@
       watchVideo: '▶ Video Dekhein',
       watched: '✓ Dekh Liya',
       loadingReel: 'Aapka reel load ho raha hai…',
+      loadingAssessment: 'Aapka knowledge check shuru ho raha hai…',
       voiceDuration: '0:51'
     }
   };
@@ -1182,8 +1222,9 @@
     await showButtons([T.startQuiz]);
     await userMessage(T.imReady);
 
-    await runQuiz();
-    await celebration();
+    // Instead of running the quiz inside WhatsApp, launch the
+    // standalone conversational assessment full-screen in the phone.
+    await playAssessmentOverlay();
 
     await coachMessage(T.unlocked);
     await videoCard(T.video2);
